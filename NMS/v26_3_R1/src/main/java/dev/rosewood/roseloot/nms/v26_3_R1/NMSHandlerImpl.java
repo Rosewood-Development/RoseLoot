@@ -12,7 +12,6 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.RandomSource;
@@ -25,6 +24,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.craftbukkit.CraftRegistry;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.inventory.ItemStack;
@@ -51,7 +51,7 @@ public class NMSHandlerImpl implements NMSHandler {
             }
         }
 
-        RegistryAccess.Frozen registryAccess = MinecraftServer.getServer().registryAccess();
+        RegistryAccess registryAccess = CraftRegistry.getMinecraftRegistry();
         Optional<? extends HolderSet<Enchantment>> holderOptional = treasure ? Optional.empty() : registryAccess.lookupOrThrow(Registries.ENCHANTMENT).get(EnchantmentTags.IN_ENCHANTING_TABLE);
         net.minecraft.world.item.ItemStack nmsStack = CraftItemStack.asNMSCopy(itemStack);
         RandomSource randomSource = world != null ? ((CraftWorld) world).getHandle().getRandom() : RandomSource.create();
@@ -66,13 +66,13 @@ public class NMSHandlerImpl implements NMSHandler {
     @Override
     public boolean isWithinStructure(Location location, NamespacedKey structureKey) {
         ServerLevel serverLevel = ((CraftWorld) location.getWorld()).getHandle();
-        Registry<Structure> registry = MinecraftServer.getServer().registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        Registry<Structure> registry = CraftRegistry.getMinecraftRegistry().lookupOrThrow(Registries.STRUCTURE);
         Identifier identifier = Identifier.parse(structureKey.toString());
         ResourceKey<Structure> structureResourceKey = ResourceKey.create(Registries.STRUCTURE, identifier);
         Structure structure = registry.getOrThrow(structureResourceKey).value();
         StructureManager structureManager = serverLevel.structureManager();
         BlockPos blockPos = new BlockPos(location.getBlockX(), location.getBlockY(), location.getBlockZ());
-        StructureStart structureStart = structureManager.getStructureWithPieceAt(blockPos, structure);
+        StructureStart structureStart = structureManager.getStructureAt(blockPos, structure);
         return !structureStart.equals(StructureStart.INVALID_START);
     }
 

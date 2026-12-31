@@ -10,6 +10,7 @@ rootProject.name = 'RoseLoot'
 include(
         'Plugin',
         'Component:Common',
+        'Component:CommonLegacy',
         'Component:v1_21_3',
         'Component:v1_21_4',
         'Component:v1_21_5',
@@ -18,6 +19,7 @@ include(
         'Component:v26_1_1',
         'Component:v26_2_1',
         'Component:v26_3_1',
+        'Component:v26_4_1',
         'NMS:Wrapper',
         'NMS:v1_16_R3',
         'NMS:v1_17_R1',
@@ -35,4 +37,5 @@ include(
         'NMS:v26_1_R1',
         'NMS:v26_2_R1',
         'NMS:v26_3_R1',
+        'NMS:v26_4_R1',
 )

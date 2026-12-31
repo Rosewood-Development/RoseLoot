@@ -37,6 +37,8 @@ public final class NMSAdapter {
                     name = "v26_2_R1";
                 } else if (major == 26 && minor == 3) {
                     name = "v26_3_R1";
+                } else if (major == 26 && minor == 4) {
+                    name = "v26_4_R1";
                 }
             }
 

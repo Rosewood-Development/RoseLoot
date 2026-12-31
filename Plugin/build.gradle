@@ -20,7 +20,7 @@ dependencies {
     compileOnly 'com.ssomar:score:5.24.12.29'
     compileOnly 'com.ssomar:executableitems:7.24.12.29'
     compileOnly 'com.ssomar:executableblocks:5.24.12.29'
-    compileOnly 'dev.lone:api-itemsadder:4.0.8'
+    compileOnly 'beer.devs:itemsadder-api:4.0.17'
     compileOnly 'de.erethon:xlib:7.0'
     compileOnly 'com.github.oraxen:oraxen:1.161.0'
     compileOnly 'nl.knokko:customitems:9.18'

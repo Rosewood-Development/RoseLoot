@@ -1,5 +1,6 @@
 dependencies {
     compileOnly project(':Plugin')
     compileOnly project(':Component:Common')
+    compileOnly project(':Component:CommonLegacy')
     compileOnly "io.papermc.paper:paper-api:26.2.build.+"
 }

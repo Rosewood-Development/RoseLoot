@@ -4,11 +4,13 @@ import dev.rosewood.roseloot.loot.context.LootContext;
 import dev.rosewood.roseloot.provider.NumberProvider;
 import dev.rosewood.roseloot.provider.StringProvider;
 import io.papermc.paper.datacomponent.item.consumable.ConsumeEffect;
+import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import io.papermc.paper.registry.set.RegistryKeySet;
 import io.papermc.paper.registry.set.RegistrySet;
 import java.util.List;
 import net.kyori.adventure.key.Key;
+import org.bukkit.Sound;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
@@ -33,7 +35,8 @@ public sealed interface EffectConfig {
     record PlaySoundConfig(StringProvider sound) implements EffectConfig {
         @Override
         public ConsumeEffect toConsumeEffect(LootContext context) {
-            return ConsumeEffect.playSoundConsumeEffect(Key.key(this.sound.get(context)));
+            Sound sound = RegistryAccess.registryAccess().getRegistry(RegistryKey.SOUND_EVENT).get(Key.key(this.sound.get(context)));
+            return ConsumeEffect.playSoundConsumeEffect(sound);
         }
     }
 
