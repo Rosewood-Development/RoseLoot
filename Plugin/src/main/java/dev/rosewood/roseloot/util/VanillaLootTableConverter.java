@@ -40,6 +40,11 @@ public final class VanillaLootTableConverter {
     private static final String AND_PATTERN = "&&";
     private static final String NAMESPACE = "minecraft:";
     private static final int NAMESPACE_LENGTH = NAMESPACE.length();
+    private static final List<String> EXTRA_ENTITY_LOOT_TABLES = List.of(
+            "allay", "armadillo", "bogged", "breeze", "camel", "camel_husk", "copper_golem", "creaking", "frog",
+            "frostbite", "happy_ghast", "mannequin", "nautilus", "parched", "sniffer", "sulfur_cube", "tadpole",
+            "warden", "zombie_nautilus"
+    );
 
     private static final String[] HEADER = new String[] {
             "# ###################################################################################### #",
@@ -74,6 +79,14 @@ public final class VanillaLootTableConverter {
                 e.printStackTrace();
             }
         }
+
+        for (String entityType : EXTRA_ENTITY_LOOT_TABLES) {
+            try {
+                handleVanilla(vanillaDirectory, "entities/" + entityType);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
     }
 
     public static void convertDirectory(File directory, File destination) {
@@ -84,7 +97,7 @@ public final class VanillaLootTableConverter {
                     return;
 
                 String pathString = file.getPath().replace(directory.getPath(), "");
-                pathString = pathString.substring(1, pathString.length() - 5);
+                pathString = pathString.substring(1, pathString.length() - 5).replace('\\', '/');
 
                 try (InputStream inputStream = Files.newInputStream(path, StandardOpenOption.READ)) {
                     File destinationFile = new File(destination, pathString + ".yml");
@@ -132,20 +145,21 @@ public final class VanillaLootTableConverter {
                 for (String headerLine : HEADER)
                     writer.write(headerLine);
 
-            if ((path.startsWith("entities") && !path.equals("entities/sheep"))
-                    || path.equals("charged_creeper/root")) {
+            if (path.startsWith("entities") || path.equals("charged_creeper/root")) {
                 writeEntityHeader(path, writer);
             } else if (path.startsWith("blocks")) {
                 writeBlockHeader(path, writer);
             } else if (path.equals("gameplay/fishing")) {
                 writeFishingHeader(path, writer);
+            } else if (path.startsWith("spawners/")) {
+                writeVaultHeader(path, writer);
             } else if (path.contains("chests/trial_chambers/reward")) {
                 if (path.equals("chests/trial_chambers/reward") || path.equals("chests/trial_chambers/reward_ominous")) {
                     writeVaultHeader(path, writer);
                 } else {
                     writeLootTableHeader(path, writer);
                 }
-            } else if (path.startsWith("chests") || path.startsWith("dispensers") || path.startsWith("pots")) {
+            } else if (path.startsWith("chests") || path.startsWith("dispensers") || path.startsWith("pots") || path.startsWith("barrels")) {
                 writeContainerHeader(path, writer);
             } else if (path.equals("gameplay/piglin_bartering")) {
                 writePiglinBarteringHeader(path, writer);
@@ -153,13 +167,15 @@ public final class VanillaLootTableConverter {
                     || path.startsWith("gameplay/hero_of_the_village")
                     || path.startsWith("gameplay/panda_sneeze")
                     || path.startsWith("gameplay/sniffer_digging")
-                    || (path.startsWith("shearing/") && path.lastIndexOf('/') < 9)
+                    || path.startsWith("shearing/")
                     || path.startsWith("gameplay/turtle_grow")
-                    || path.startsWith("gameplay/brush/armadillo")) {
+                    || path.startsWith("gameplay/armadillo_shed")
+                    || path.startsWith("gameplay/chicken_lay")
+                    || path.startsWith("brush/armadillo")) {
                 writeEntityDropsHeader(path, writer);
             } else if (path.startsWith("archaeology")) {
                 writeArchaeologyHeader(path, writer);
-            } else if (path.startsWith("harvest/") || path.startsWith("carve/")) {
+            } else if (path.startsWith("harvest/") || path.startsWith("carve/") || path.startsWith("till/")) {
                 writeHarvestHeader(path, writer);
             } else {
                 writeLootTableHeader(path, writer);
@@ -174,13 +190,19 @@ public final class VanillaLootTableConverter {
         writer.write("overwrite-existing: items");
         writer.write("conditions:");
         writer.increaseIndentation();
-        String entityType = path.substring("entities/".length());
-        entityType = fixEntityNames(entityType);
-        if (entityType.startsWith("sheep")) {
-            writer.write("- 'entity-type:sheep'");
-            writer.write("- 'sheep-color:" + entityType.substring("sheep/".length()) + "'");
+        if (path.equals("charged_creeper/root")) {
+            writer.write("- 'charged-explosion'");
         } else {
-            writer.write("- 'entity-type:" + entityType + "'");
+            String entityType = path.substring("entities/".length());
+            entityType = fixEntityNames(entityType);
+            if (entityType.equals("sheep")) {
+                writer.write("- 'entity-type:sheep'");
+            } else if (entityType.startsWith("sheep/")) {
+                writer.write("- 'entity-type:sheep'");
+                writer.write("- 'sheep-color:" + entityType.substring("sheep/".length()) + "'");
+            } else {
+                writer.write("- 'entity-type:" + entityType + "'");
+            }
         }
         writer.decreaseIndentation();
     }
@@ -235,6 +257,9 @@ public final class VanillaLootTableConverter {
             writer.write("- 'entity-type:snow_golem'");
         } else if (path.startsWith("shearing/sheep")) {
             writer.write("- 'entity-type:sheep'");
+            if (path.startsWith("shearing/sheep/")) {
+                writer.write("- 'sheep-color:" + path.substring("shearing/sheep/".length()) + "'");
+            }
         } else if (path.startsWith("shearing/mooshroom")) {
             writer.write("- 'entity-type:mooshroom'");
             if (!path.equals("shearing/mooshroom")) {
@@ -248,6 +273,10 @@ public final class VanillaLootTableConverter {
             }
         } else if (path.startsWith("brush/armadillo")) {
             writer.write("- 'entity-type:armadillo'");
+        } else if (path.startsWith("gameplay/armadillo_shed")) {
+            writer.write("- 'entity-type:armadillo'");
+        } else if (path.startsWith("gameplay/chicken_lay")) {
+            writer.write("- 'entity-type:chicken'");
         } else if (path.startsWith("gameplay/turtle_grow")) {
             writer.write("- 'entity-type:turtle'");
         } else if (path.startsWith("charged_creeper/root")) {
@@ -291,7 +320,9 @@ public final class VanillaLootTableConverter {
         writer.write("overwrite-existing: items");
         writer.write("conditions:");
         writer.increaseIndentation();
-        if (path.startsWith("harvest/beehive")) {
+        if (path.startsWith("till/")) {
+            writer.write("- 'block-type:" + path.substring("till/".length()) + "'");
+        } else if (path.startsWith("harvest/beehive")) {
             writer.write("- 'block-type:#beehives'");
         } else if (path.startsWith("harvest/cave_vine")) {
             writer.write("- 'block-type:#cave_vines'");
@@ -618,14 +649,8 @@ public final class VanillaLootTableConverter {
     }
 
     private static void writeItemConditions(String path, IndentedFileWriter writer, JsonObject json) throws IOException {
-        JsonElement conditionsElement = json.get("conditions");
-        if (conditionsElement == null) {
-            writer.write("conditions: []");
-            return;
-        }
-
-        JsonArray conditions = conditionsElement.getAsJsonArray();
-        if (conditions.size() == 0) {
+        List<JsonElement> conditions = getConditionElements(json);
+        if (conditions.isEmpty()) {
             writer.write("conditions: []");
             return;
         }
@@ -633,8 +658,7 @@ public final class VanillaLootTableConverter {
         List<String> conditionList = new ArrayList<>();
         for (JsonElement conditionElement : conditions) {
             StringBuilder conditionBuilder = new StringBuilder();
-            JsonObject condition = conditionElement.getAsJsonObject();
-            buildConditionRecursively(path, conditionBuilder, condition);
+            buildConditionRecursively(path, conditionBuilder, conditionElement);
             if (conditionBuilder.length() > 0)
                 conditionList.add(conditionBuilder.toString());
         }
@@ -652,13 +676,29 @@ public final class VanillaLootTableConverter {
         }
     }
 
-    private static void buildConditionRecursively(String path, StringBuilder stringBuilder, JsonObject json) {
-        String type = json.get("condition").getAsString();
+    private static void buildConditionRecursively(String path, StringBuilder stringBuilder, JsonElement conditionElement) {
+        if (conditionElement.isJsonPrimitive()) {
+            String condition = conditionElement.getAsString();
+            switch (condition) {
+                case "minecraft:tool/can_silk_touch" -> stringBuilder.append("enchantment:silk_touch");
+                case "minecraft:tool/can_shear" -> stringBuilder.append("required-tool-type:shears");
+                default -> RoseLoot.getInstance().getLogger().warning("Unhandled string condition: " + condition + " | " + path);
+            }
+            return;
+        }
+
+        JsonObject json = conditionElement.getAsJsonObject();
+        String type;
+        if (json.has("type")) {
+            type = json.get("type").getAsString();
+        } else {
+            type = json.get("condition").getAsString();
+        }
         switch (type) {
             case "minecraft:inverted" -> {
                 stringBuilder.append("!");
                 StringBuilder tempBuilder = new StringBuilder();
-                buildConditionRecursively(path, tempBuilder, json.get("term").getAsJsonObject());
+                buildConditionRecursively(path, tempBuilder, json.get("term"));
                 String temp = tempBuilder.toString();
                 if (temp.contains(OR_PATTERN) || temp.contains(AND_PATTERN)) {
                     stringBuilder.append("(");
@@ -672,8 +712,7 @@ public final class VanillaLootTableConverter {
                 JsonArray alternativeTerms = json.get("terms").getAsJsonArray();
                 Iterator<JsonElement> alternativeIterator = alternativeTerms.iterator();
                 while (alternativeIterator.hasNext()) {
-                    JsonElement termElement = alternativeIterator.next();
-                    JsonObject term = termElement.getAsJsonObject();
+                    JsonElement term = alternativeIterator.next();
                     buildConditionRecursively(path, stringBuilder, term);
                     if (alternativeIterator.hasNext())
                         stringBuilder.append(" " + OR_PATTERN + " ");
@@ -683,8 +722,7 @@ public final class VanillaLootTableConverter {
                 JsonArray allOfTerms = json.get("terms").getAsJsonArray();
                 Iterator<JsonElement> allOfIterator = allOfTerms.iterator();
                 while (allOfIterator.hasNext()) {
-                    JsonElement termElement = allOfIterator.next();
-                    JsonObject term = termElement.getAsJsonObject();
+                    JsonElement term = allOfIterator.next();
                     buildConditionRecursively(path, stringBuilder, term);
                     if (allOfIterator.hasNext())
                         stringBuilder.append(" " + AND_PATTERN + " ");
@@ -740,10 +778,21 @@ public final class VanillaLootTableConverter {
                         stringBuilder.append(',');
                 }
             }
-            case "minecraft:block_state_property" -> {
-                JsonObject properties = json.get("properties").getAsJsonObject();
-                for (Map.Entry<String, JsonElement> entry : properties.entrySet())
-                    stringBuilder.append("block-data:").append(entry.getKey()).append("=").append(entry.getValue().getAsString());
+            case "minecraft:block_state_property", "minecraft:match_block" -> {
+                JsonObject stateObject;
+                if (type.equals("minecraft:match_block")) {
+                    JsonElement stateElement = json.get("state");
+                    stateObject = stateElement != null && stateElement.isJsonObject() ? stateElement.getAsJsonObject() : null;
+                } else {
+                    JsonElement propertiesElement = json.get("properties");
+                    stateObject = propertiesElement != null ? propertiesElement.getAsJsonObject() : null;
+                }
+                if (stateObject != null) {
+                    List<String> blockDataConditions = new ArrayList<>();
+                    for (Map.Entry<String, JsonElement> entry : stateObject.entrySet())
+                        blockDataConditions.add("block-data:" + entry.getKey() + "=" + entry.getValue().getAsString());
+                    stringBuilder.append(String.join(" && ", blockDataConditions));
+                }
             }
             case "minecraft:killed_by_player" -> stringBuilder.append("killed-by:player");
             case "minecraft:match_tool" -> {
@@ -783,7 +832,7 @@ public final class VanillaLootTableConverter {
                     }
                 } else if (tagElement != null) {
                     String tag = trimNamespace(tagElement.getAsString());
-                    stringBuilder.append("required-tool-type:#").append(tag);
+                    stringBuilder.append("required-tool-type:").append(tag.startsWith("#") ? tag : "#" + tag);
                 } else if (predicatesElement != null) {
                     JsonObject predicatesObject = predicatesElement.getAsJsonObject();
                     for (String key : predicatesObject.keySet()) {
@@ -810,6 +859,7 @@ public final class VanillaLootTableConverter {
             }
             case "minecraft:damage_source_properties" -> {
                 JsonObject damagePredicate = json.get("predicate").getAsJsonObject();
+                List<String> parts = new ArrayList<>();
                 List<String> causes = new ArrayList<>();
                 Map<String, List<String>> causeMapping = new HashMap<>();
                 causeMapping.put("bypasses_armor", List.of("suffocation"));
@@ -820,7 +870,37 @@ public final class VanillaLootTableConverter {
                 causeMapping.put("is_magic", List.of("magic"));
                 causeMapping.put("is_projectile", List.of("projectile"));
                 causeMapping.put("is_lightning", List.of("lightning"));
+
+                JsonElement tagsElement = damagePredicate.get("tags");
+                if (tagsElement != null && tagsElement.isJsonArray()) {
+                    for (JsonElement tagElement : tagsElement.getAsJsonArray()) {
+                        if (!tagElement.isJsonObject())
+                            continue;
+                        JsonObject tagObject = tagElement.getAsJsonObject();
+                        JsonElement idElement = tagObject.get("id");
+                        if (idElement == null)
+                            continue;
+                        String tag = trimNamespace(idElement.getAsString());
+                        if (tag.startsWith("#"))
+                            tag = tag.substring(1);
+                        JsonElement expectedElement = tagObject.get("expected");
+                        boolean expected = expectedElement == null || expectedElement.getAsBoolean();
+                        List<String> mappedValues = causeMapping.get(tag);
+                        if (mappedValues != null) {
+                            if (expected) {
+                                causes.addAll(mappedValues);
+                            } else {
+                                RoseLoot.getInstance().getLogger().warning("Unhandled negative minecraft:damage_source_properties tag: " + tag + " | " + path);
+                            }
+                        } else {
+                            RoseLoot.getInstance().getLogger().warning("Unhandled minecraft:damage_source_properties tag: " + tag + " | " + path);
+                        }
+                    }
+                }
+
                 for (Map.Entry<String, JsonElement> entry : damagePredicate.entrySet()) {
+                    if (entry.getKey().equals("tags"))
+                        continue;
                     if (causeMapping.containsKey(entry.getKey())) {
                         JsonElement element = entry.getValue();
                         if (element.getAsBoolean()) {
@@ -828,119 +908,144 @@ public final class VanillaLootTableConverter {
                             if (mappedValues != null)
                                 causes.addAll(mappedValues);
                         }
-                    } else if (entry.getKey().equalsIgnoreCase("source_entity")) {
+                    } else if (entry.getKey().equalsIgnoreCase("source_entity") || entry.getKey().equalsIgnoreCase("direct_entity")) {
                         JsonObject object = entry.getValue().getAsJsonObject();
-                        String entityType = object.get("type").getAsString().replace("minecraft:", "");
+                        String entityType = getEntityTypeValue(object.get("minecraft:entity_type"));
+                        if (entityType == null)
+                            entityType = getEntityTypeValue(object.get("type"));
+                        if (entityType == null)
+                            continue;
                         if (entityType.equals("frog")) {
-                            if (object.has("type_specific")) {
-                                String variant = object.get("type_specific").getAsJsonObject().get("variant").getAsString().replace("minecraft:", "");
-                                stringBuilder.append("killer-frog-variant:").append(variant);
+                            String variant = getFrogVariant(object);
+                            if (variant != null) {
+                                parts.add("killer-frog-variant:" + variant);
                             } else {
-                                stringBuilder.append("looter-entity-type:frog");
+                                parts.add("looter-entity-type:frog");
                             }
                         } else {
-                            RoseLoot.getInstance().getLogger().warning("Unhandled minecraft:damage_source_properties source_entity type: " + entityType + " | " + path);
+                            parts.add("looter-entity-type:" + entityType);
                         }
+                    } else {
+                        RoseLoot.getInstance().getLogger().warning("Unhandled minecraft:damage_source_properties predicate: " + entry.getKey() + " | " + path);
                     }
                 }
-                if (!causes.isEmpty()) {
-                    stringBuilder.append("death-cause:");
-                    Iterator<String> causeIterator = causes.iterator();
-                    while (causeIterator.hasNext()) {
-                        String cause = causeIterator.next();
-                        stringBuilder.append(cause);
-                        if (causeIterator.hasNext())
-                            stringBuilder.append(',');
-                    }
-                }
+                if (!causes.isEmpty())
+                    parts.add("death-cause:" + String.join(",", causes));
+                if (!parts.isEmpty())
+                    stringBuilder.append(String.join(" && ", parts));
             }
             case "minecraft:entity_properties" -> {
                 List<String> propertyConditions = new ArrayList<>();
                 JsonObject propertiesPredicate = json.get("predicate").getAsJsonObject();
+                String entityTarget = json.has("entity") ? json.get("entity").getAsString() : "this";
+                boolean targetIsThis = entityTarget.equals("this");
+                String propertyPrefix = targetIsThis ? "" : "killer-";
                 for (String propertyKey : propertiesPredicate.keySet()) {
-                    switch (propertyKey.toLowerCase()) {
+                    String normalizedKey = trimNamespace(propertyKey.toLowerCase());
+                    switch (normalizedKey) {
                         case "type_specific" -> {
-                            JsonObject typeSpecificObject = propertiesPredicate.get("type_specific").getAsJsonObject();
-                            String entityType = typeSpecificObject.get("type").getAsString().replace("minecraft:", "");
+                            JsonObject typeSpecificObject = propertiesPredicate.getAsJsonObject(propertyKey);
+                            JsonElement typeElement = typeSpecificObject.get("type");
+                            if (typeElement == null)
+                                continue;
+                            String entityType = trimNamespace(typeElement.getAsString());
                             switch (entityType) {
-                                case "slime" -> {
-                                    propertyConditions.add("slime-size:1");
-                                }
-                                case "fishing_hook" -> {
-                                    if (typeSpecificObject.get("in_open_water").getAsBoolean()) {
-                                        propertyConditions.add("open-water");
+                                case "slime", "magma_cube" -> addCubeMobSizeCondition(propertyConditions, path, typeSpecificObject.get("size"), entityType.equals("magma_cube"));
+                                case "fishing_hook" -> addOpenWaterCondition(propertyConditions, typeSpecificObject);
+                                case "raider" -> {
+                                    JsonElement captainElement = typeSpecificObject.get("is_captain");
+                                    if (captainElement != null && captainElement.getAsBoolean()) {
+                                        propertyConditions.add("patrol-leader");
                                     } else {
-                                        propertyConditions.add("!open-water");
+                                        propertyConditions.add("!patrol-leader");
                                     }
                                 }
-                                case "raider" -> stringBuilder.append("patrol-leader");
-                                case "sheep" -> {
-                                    if (typeSpecificObject.has("color")) {
-                                        String color = typeSpecificObject.get("color").getAsString();
-                                        propertyConditions.add("sheep-color:" + color);
-                                    }
-                                    if (typeSpecificObject.has("sheared")) {
-                                        if (typeSpecificObject.get("sheared").getAsBoolean()) {
-                                            propertyConditions.add("sheep-sheared");
-                                        } else {
-                                            propertyConditions.add("!sheep-sheared");
-                                        }
-                                    }
-                                }
+                                case "sheep" -> addSheepProperties(propertyConditions, typeSpecificObject, propertyPrefix);
                                 case "mooshroom" -> {
-                                    String variant = typeSpecificObject.get("variant").getAsString();
-                                    propertyConditions.add("mooshroom-variant:" + variant);
+                                    JsonElement variantElement = typeSpecificObject.get("variant");
+                                    if (variantElement != null)
+                                        propertyConditions.add(propertyPrefix + "mooshroom-variant:" + trimNamespace(variantElement.getAsString()));
                                 }
                                 default -> RoseLoot.getInstance().getLogger().warning("Unhandled minecraft:entity_properties type_specific value: " + entityType + " | " + path);
                             }
                         }
-                        case "type" -> {
-                            String entityType = propertiesPredicate.get("type").getAsString().replace("minecraft:", "");
-                            entityType = fixEntityNames(entityType);
-
-                            String entityTarget = json.get("entity").getAsString();
-                            if (entityTarget.equals("killer")) {
-                                propertyConditions.add("killed-by:" + entityType);
-                            } else if (entityTarget.equals("this")) {
-                                propertyConditions.add("entity-type:" + entityType);
+                        case "type_specific/sheep" -> {
+                            JsonObject sheepObject = propertiesPredicate.getAsJsonObject(propertyKey);
+                            addSheepProperties(propertyConditions, sheepObject, propertyPrefix);
+                        }
+                        case "type_specific/fishing_hook", "fishing_hook" -> {
+                            JsonObject fishingHookObject = propertiesPredicate.getAsJsonObject(propertyKey);
+                            addOpenWaterCondition(propertyConditions, fishingHookObject);
+                        }
+                        case "type_specific/raider" -> {
+                            JsonObject raiderObject = propertiesPredicate.getAsJsonObject(propertyKey);
+                            JsonElement captainElement = raiderObject.get("is_captain");
+                            if (captainElement != null && captainElement.getAsBoolean()) {
+                                propertyConditions.add("patrol-leader");
+                            } else {
+                                propertyConditions.add("!patrol-leader");
                             }
                         }
-                        case "fishing_hook" -> {
-                            JsonObject fishingHookObject = propertiesPredicate.get("fishing_hook").getAsJsonObject();
-                            if (fishingHookObject.get("in_open_water").getAsBoolean()) {
-                                propertyConditions.add("open-water");
+                        case "type_specific/cube_mob" -> {
+                            JsonObject cubeObject = propertiesPredicate.getAsJsonObject(propertyKey);
+                            boolean magmaCube = path.contains("magma_cube");
+                            addCubeMobSizeCondition(propertyConditions, path, cubeObject.get("size"), magmaCube);
+                        }
+                        case "type", "entity_type" -> {
+                            String entityType = getEntityTypeValue(propertiesPredicate.get(propertyKey));
+                            if (entityType == null)
+                                continue;
+                            if (targetIsThis) {
+                                propertyConditions.add("entity-type:" + entityType);
                             } else {
-                                propertyConditions.add("!open-water");
+                                propertyConditions.add("killed-by:" + entityType);
                             }
                         }
                         case "flags" -> {
-                            JsonObject flagsObject = propertiesPredicate.get("flags").getAsJsonObject();
+                            JsonObject flagsObject = propertiesPredicate.getAsJsonObject(propertyKey);
                             for (String flagKey : flagsObject.keySet()) {
                                 boolean flag = flagsObject.get(flagKey).getAsBoolean();
                                 switch (flagKey) {
-                                    case "is_baby" -> propertyConditions.add((flag ? "" : "!") + "baby");
+                                    case "is_baby" -> {
+                                        if (targetIsThis) {
+                                            propertyConditions.add((flag ? "" : "!") + "baby");
+                                        } else {
+                                            RoseLoot.getInstance().getLogger().warning("Unhandled non-this minecraft:entity_properties flag: " + flagKey + " | " + path);
+                                        }
+                                    }
+                                    case "is_on_fire" -> {
+                                        if (targetIsThis) {
+                                            propertyConditions.add((flag ? "" : "!") + "burning");
+                                        } else {
+                                            RoseLoot.getInstance().getLogger().warning("Unhandled non-this minecraft:entity_properties flag: " + flagKey + " | " + path);
+                                        }
+                                    }
                                     default -> RoseLoot.getInstance().getLogger().warning("Unhandled minecraft:entity_properties flag type: " + flagKey + " | " + path);
                                 }
                             }
                         }
                         case "vehicle" -> {
-                            JsonObject vehicleObject = propertiesPredicate.get("vehicle").getAsJsonObject();
-                            String vehicleType = vehicleObject.get("type").getAsString().replace("minecraft:", "");
-                            propertyConditions.add("vehicle:" + vehicleType);
+                            JsonObject vehicleObject = propertiesPredicate.getAsJsonObject(propertyKey);
+                            String vehicleType = getEntityTypeValue(vehicleObject.get("minecraft:entity_type"));
+                            if (vehicleType == null)
+                                vehicleType = getEntityTypeValue(vehicleObject.get("type"));
+                            if (vehicleType != null)
+                                propertyConditions.add((targetIsThis ? "vehicle:" : "looter-vehicle:") + vehicleType);
                         }
                         case "components" -> {
-                            JsonObject componentsObject = propertiesPredicate.get("components").getAsJsonObject();
+                            JsonObject componentsObject = propertiesPredicate.getAsJsonObject(propertyKey);
                             for (String componentKey : componentsObject.keySet()) {
-                                String componentValue = componentsObject.get(componentKey).getAsString().replace("minecraft:", "");
-                                switch (componentKey.replace("minecraft:", "")) {
-                                    case "sheep/color" -> propertyConditions.add("sheep-color:" + componentValue);
-                                    case "chicken/variant" -> propertyConditions.add("chicken-variant:" + componentValue);
-                                    case "mooshroom/variant" -> propertyConditions.add("mooshroom-variant:" + componentValue);
+                                String componentValue = trimNamespace(componentsObject.get(componentKey).getAsString());
+                                switch (trimNamespace(componentKey)) {
+                                    case "sheep/color" -> propertyConditions.add(propertyPrefix + "sheep-color:" + componentValue);
+                                    case "chicken/variant" -> propertyConditions.add(propertyPrefix + "chicken-variant:" + componentValue);
+                                    case "mooshroom/variant" -> propertyConditions.add(propertyPrefix + "mooshroom-variant:" + componentValue);
                                     default -> RoseLoot.getInstance().getLogger().warning("Unhandled minecraft:entity_properties components type: " + componentKey + " | " + path);
                                 }
                             }
                         }
-                        default -> RoseLoot.getInstance().getLogger().warning("Unhandled minecraft:entity_properties type: " + propertiesPredicate + " | " + path);
+                        case "equipment" -> RoseLoot.getInstance().getLogger().warning("minecraft:entity_properties equipment is not supported | " + path);
+                        default -> RoseLoot.getInstance().getLogger().warning("Unhandled minecraft:entity_properties type: " + propertyKey + " | " + path);
                     }
                 }
 
@@ -964,32 +1069,27 @@ public final class VanillaLootTableConverter {
                     }
                 } else if (locationPredicate.has("block")) {
                     JsonObject blockObject = locationPredicate.get("block").getAsJsonObject();
+                    if (blockObject.has("state"))
+                        RoseLoot.getInstance().getLogger().warning("minecraft:location_check block state is not supported | " + path);
                     if (blockObject.has("blocks")) {
                         JsonElement blocksObject = blockObject.get("blocks");
+                        List<String> blocks = new ArrayList<>();
                         if (blocksObject.isJsonArray()) {
-                            JsonArray blocksArray = blocksObject.getAsJsonArray();
-                            if (blocksArray.size() > 0) {
-                                int offsetY = 0;
-                                if (json.has("offsetY"))
-                                    offsetY = json.get("offsetY").getAsInt();
-
-                                if (offsetY == 1) {
-                                    stringBuilder.append("relative-block-type:north,");
-                                } else if (offsetY == -1) {
-                                    stringBuilder.append("relative-block-type:south,");
-                                } else {
-                                    stringBuilder.append("block-type:");
-                                }
-
-                                Iterator<JsonElement> blocksIterator = blocksArray.iterator();
-                                while (blocksIterator.hasNext()) {
-                                    stringBuilder.append(trimNamespace(blocksIterator.next().getAsString()));
-                                    if (blocksIterator.hasNext())
-                                        stringBuilder.append(',');
-                                }
+                            for (JsonElement blockElement : blocksObject.getAsJsonArray())
+                                blocks.add(trimNamespace(blockElement.getAsString()));
+                        } else if (blocksObject.isJsonPrimitive()) {
+                            blocks.add(trimNamespace(blocksObject.getAsString()));
+                        }
+                        if (!blocks.isEmpty()) {
+                            String offsetY = json.has("offsetY") ? json.get("offsetY").getAsString() : "0";
+                            if (offsetY.equals("1")) {
+                                stringBuilder.append("relative-block-type:north,");
+                            } else if (offsetY.equals("-1")) {
+                                stringBuilder.append("relative-block-type:south,");
+                            } else {
+                                stringBuilder.append("block-type:");
                             }
-                        } else {
-                            stringBuilder.append("block-type:").append(trimNamespace(blocksObject.getAsString()));
+                            stringBuilder.append(String.join(",", blocks));
                         }
                     }
                 } else if (locationPredicate.has("dimension")) {
@@ -1013,34 +1113,33 @@ public final class VanillaLootTableConverter {
     }
 
     private static void writeAmountModifiers(String path, IndentedFileWriter writer, JsonObject json) throws IOException {
-        JsonElement functionsElement = json.get("functions");
-        if (functionsElement == null)
+        List<JsonObject> modifiers = getModifierElements(json);
+        if (modifiers.isEmpty())
             return;
 
         List<AmountModifierData> amountModifiers = new ArrayList<>();
 
-        JsonArray functions = functionsElement.getAsJsonArray();
-        for (JsonElement functionElement : functions) {
-            JsonObject function = functionElement.getAsJsonObject();
-            String type = function.get("function").getAsString();
+        for (JsonObject modifier : modifiers) {
+            String type = getModifierType(modifier);
             if (!type.equals("minecraft:set_count"))
                 continue;
 
-            JsonElement conditionsElement = function.get("conditions");
-            if (conditionsElement == null)
+            List<JsonElement> conditionElements = getConditionElements(modifier);
+            boolean add = modifier.has("add") && modifier.get("add").getAsBoolean();
+            if (conditionElements.isEmpty() && !add)
                 continue;
 
             List<String> conditionList = new ArrayList<>();
-            for (JsonElement conditionElement : conditionsElement.getAsJsonArray()) {
+            for (JsonElement conditionElement : conditionElements) {
                 StringBuilder conditionBuilder = new StringBuilder();
-                JsonObject condition = conditionElement.getAsJsonObject();
-                buildConditionRecursively(path, conditionBuilder, condition);
+                buildConditionRecursively(path, conditionBuilder, conditionElement);
                 if (conditionBuilder.length() > 0)
                     conditionList.add(conditionBuilder.toString());
             }
+            if (!conditionElements.isEmpty() && conditionList.isEmpty())
+                continue;
 
-            boolean add = function.has("add") && function.get("add").getAsBoolean();
-            amountModifiers.add(new AmountModifierData(conditionList, function, add));
+            amountModifiers.add(new AmountModifierData(conditionList, modifier, add));
         }
 
         if (!amountModifiers.isEmpty()) {
@@ -1058,24 +1157,26 @@ public final class VanillaLootTableConverter {
     }
 
     private static void writeItemFunctions(String path, IndentedFileWriter writer, JsonObject json) throws IOException {
-        JsonElement functionsElement = json.get("functions");
-        if (functionsElement == null)
+        List<JsonObject> modifiers = getModifierElements(json);
+        if (modifiers.isEmpty())
             return;
 
-        JsonArray functions = functionsElement.getAsJsonArray();
-        for (JsonElement functionElement : functions) {
-            JsonObject function = functionElement.getAsJsonObject();
-            String name = json.get("name").getAsString();
-            String type = function.get("function").getAsString();
+        String name = "";
+        if (json.has("name")) {
+            name = json.get("name").getAsString();
+        } else if (json.has("items")) {
+            name = json.get("items").getAsString();
+        }
+
+        for (JsonObject function : modifiers) {
+            String type = getModifierType(function);
             switch (type) {
                 case "minecraft:set_count" -> {
-                    if (function.has("conditions")) // set_count Conditions are handled in a different method
+                    // Conditional and additive set_count modifiers are handled as amount-modifiers
+                    List<JsonElement> conditionElements = getConditionElements(function);
+                    boolean add = function.has("add") && function.get("add").getAsBoolean();
+                    if (!conditionElements.isEmpty() || add)
                         break;
-
-                    if (path.contains("blocks/glow_lichen")) {
-                        writer.write("amount: 0");
-                        break;
-                    }
 
                     writeNumberProvider("amount", "count", writer, function, 1.0);
                 }
@@ -1140,8 +1241,9 @@ public final class VanillaLootTableConverter {
                     // writer.write("display-name: #" + trimNamespace(nameObject.get("translate").getAsString()));
                 }
                 case "minecraft:exploration_map" -> {
-                    byte zoom = function.get("zoom").getAsByte();
-                    boolean skipExistingChunks = function.get("skip_existing_chunks").getAsBoolean();
+                    byte zoom = function.has("zoom") ? function.get("zoom").getAsByte() : 2;
+                    boolean skipExistingChunks = !function.has("skip_existing_chunks") || function.get("skip_existing_chunks").getAsBoolean();
+                    int searchRadius = function.has("search_radius") ? function.get("search_radius").getAsInt() : 50;
                     MapView.Scale scale = switch (zoom) {
                         case 0 -> MapView.Scale.CLOSEST;
                         case 1 -> MapView.Scale.CLOSE;
@@ -1149,9 +1251,17 @@ public final class VanillaLootTableConverter {
                         case 4 -> MapView.Scale.FARTHEST;
                         default -> MapView.Scale.NORMAL;
                     };
-                    writer.write("destination: mansion");
+                    JsonElement destinationElement = function.get("destination");
+                    if (destinationElement != null) {
+                        String destination = trimNamespace(destinationElement.getAsString());
+                        if (destination.startsWith("#")) {
+                            RoseLoot.getInstance().getLogger().warning("minecraft:exploration_map destination tags are not supported | " + destination + " | " + path);
+                        } else {
+                            writer.write("destination: " + destination);
+                        }
+                    }
                     writer.write("scale: " + scale.name().toLowerCase());
-                    writer.write("search-radius: 50");
+                    writer.write("search-radius: " + searchRadius);
                     writer.write("skip-known-structures: " + skipExistingChunks);
                 }
                 case "minecraft:set_potion" -> {
@@ -1177,16 +1287,19 @@ public final class VanillaLootTableConverter {
                 case "minecraft:copy_state" -> writer.write("copy-block-data: true");
                 case "minecraft:copy_name" -> writer.write("copy-block-name: true");
                 case "minecraft:enchant_randomly" -> {
-                    JsonElement enchantmentsElement = function.get("enchantments");
-                    if (enchantmentsElement == null) {
+                    JsonElement optionsElement = function.get("options");
+                    if (optionsElement == null)
+                        optionsElement = function.get("enchantments"); // Old format
+                    if (optionsElement == null) {
                         writer.write("random-enchantments: []");
                     } else {
                         writer.write("random-enchantments:");
                         writer.increaseIndentation();
-                        JsonArray randomEnchantments = enchantmentsElement.getAsJsonArray();
-                        for (JsonElement enchantmentElement : randomEnchantments) {
-                            String enchantment = trimNamespace(enchantmentElement.getAsString());
-                            writer.write("- " + enchantment);
+                        if (optionsElement.isJsonArray()) {
+                            for (JsonElement enchantmentElement : optionsElement.getAsJsonArray())
+                                writeRandomEnchantment(writer, trimNamespace(enchantmentElement.getAsString()));
+                        } else if (optionsElement.isJsonPrimitive()) {
+                            writeRandomEnchantment(writer, trimNamespace(optionsElement.getAsString()));
                         }
                         writer.decreaseIndentation();
                     }
@@ -1202,8 +1315,14 @@ public final class VanillaLootTableConverter {
                     } else {
                         JsonElement optionsElement = function.get("options");
                         if (optionsElement != null) {
-                            String options = function.get("options").getAsString();
-                            treasure = options.equals("#minecraft:on_random_loot");
+                            boolean onRandomLoot = false;
+                            if (optionsElement.isJsonArray()) {
+                                for (JsonElement optionElement : optionsElement.getAsJsonArray())
+                                    onRandomLoot |= trimNamespace(optionElement.getAsString()).equals("#on_random_loot");
+                            } else if (optionsElement.isJsonPrimitive()) {
+                                onRandomLoot = trimNamespace(optionsElement.getAsString()).equals("#on_random_loot");
+                            }
+                            treasure = onRandomLoot;
                         } else {
                             treasure = false;
                         }
@@ -1278,7 +1397,7 @@ public final class VanillaLootTableConverter {
                             case "minecraft:trim" -> {
                                 JsonObject trim = jsonObject.get("minecraft:trim").getAsJsonObject();
                                 String material = trimNamespace(trim.get("material").getAsString());
-                                String pattern = trim.get("pattern").getAsString();
+                                String pattern = trimNamespace(trim.get("pattern").getAsString());
                                 writer.write("trim: ");
                                 writer.increaseIndentation();
                                 writer.write("material: " + material);
@@ -1332,10 +1451,142 @@ public final class VanillaLootTableConverter {
         }
     }
 
+    private static void writeRandomEnchantment(IndentedFileWriter writer, String enchantment) throws IOException {
+        if (enchantment.startsWith("#"))
+            writer.write("- '" + enchantment + "'");
+        else
+            writer.write("- " + enchantment);
+    }
+
     private static String trimNamespace(String input) {
+        if (input.startsWith("#" + NAMESPACE))
+            return "#" + input.substring(1 + NAMESPACE_LENGTH);
         if (input.startsWith(NAMESPACE))
             return input.substring(NAMESPACE_LENGTH);
         return input;
+    }
+
+    private static String getEntityTypeValue(JsonElement element) {
+        if (element == null)
+            return null;
+        List<String> types = new ArrayList<>();
+        if (element.isJsonArray()) {
+            for (JsonElement typeElement : element.getAsJsonArray()) {
+                if (typeElement.isJsonPrimitive())
+                    types.add(fixEntityNames(trimNamespace(typeElement.getAsString())));
+            }
+        } else if (element.isJsonPrimitive()) {
+            types.add(fixEntityNames(trimNamespace(element.getAsString())));
+        }
+        return types.isEmpty() ? null : String.join(",", types);
+    }
+
+    private static String getFrogVariant(JsonObject object) {
+        JsonElement componentsElement = object.get("minecraft:components");
+        if (componentsElement == null)
+            componentsElement = object.get("components");
+        if (componentsElement != null && componentsElement.isJsonObject()) {
+            JsonObject components = componentsElement.getAsJsonObject();
+            JsonElement variantElement = components.get("minecraft:frog/variant");
+            if (variantElement == null)
+                variantElement = components.get("frog/variant");
+            if (variantElement != null)
+                return trimNamespace(variantElement.getAsString());
+        }
+        JsonElement typeSpecificElement = object.get("type_specific");
+        if (typeSpecificElement != null && typeSpecificElement.isJsonObject()) {
+            JsonElement variantElement = typeSpecificElement.getAsJsonObject().get("variant");
+            if (variantElement != null)
+                return trimNamespace(variantElement.getAsString());
+        }
+        return null;
+    }
+
+    private static void addSheepProperties(List<String> conditions, JsonObject sheepObject, String prefix) {
+        if (sheepObject.has("color"))
+            conditions.add(prefix + "sheep-color:" + trimNamespace(sheepObject.get("color").getAsString()));
+        if (sheepObject.has("sheared")) {
+            boolean sheared = sheepObject.get("sheared").getAsBoolean();
+            conditions.add((sheared ? "" : "!") + prefix + "sheep-sheared");
+        }
+    }
+
+    private static void addOpenWaterCondition(List<String> conditions, JsonObject fishingHookObject) {
+        JsonElement inOpenWaterElement = fishingHookObject.get("in_open_water");
+        if (inOpenWaterElement != null)
+            conditions.add((inOpenWaterElement.getAsBoolean() ? "" : "!") + "open-water");
+    }
+
+    private static void addCubeMobSizeCondition(List<String> conditions, String path, JsonElement sizeElement, boolean magmaCube) {
+        if (sizeElement == null)
+            return;
+        String conditionName = magmaCube ? "magma-cube-size" : "slime-size";
+        if (sizeElement.isJsonPrimitive()) {
+            conditions.add(conditionName + ":" + sizeElement.getAsInt());
+        } else if (sizeElement.isJsonObject()) {
+            JsonObject range = sizeElement.getAsJsonObject();
+            JsonElement minElement = range.get("min");
+            if (minElement != null && !range.has("max")) {
+                int min = minElement.getAsInt();
+                if (min <= 1)
+                    return;
+                List<String> excludedSizes = new ArrayList<>();
+                for (int i = 1; i < min; i++)
+                    excludedSizes.add(String.valueOf(i));
+                conditions.add("!" + conditionName + ":" + String.join(",", excludedSizes));
+            } else {
+                RoseLoot.getInstance().getLogger().warning("Unsupported cube_mob size range | " + path);
+            }
+        }
+    }
+
+    private static List<JsonElement> getConditionElements(JsonObject json) {
+        List<JsonElement> conditions = new ArrayList<>();
+        JsonElement conditionsElement = json.get("conditions"); // Old format
+        if (conditionsElement != null && conditionsElement.isJsonArray()) {
+            for (JsonElement element : conditionsElement.getAsJsonArray())
+                conditions.add(element);
+        }
+
+        JsonElement conditionElement = json.get("condition"); // New format
+        if (conditionElement != null) {
+            if (conditionElement.isJsonArray()) {
+                for (JsonElement element : conditionElement.getAsJsonArray())
+                    conditions.add(element);
+            } else {
+                conditions.add(conditionElement);
+            }
+        }
+        return conditions;
+    }
+
+    private static List<JsonObject> getModifierElements(JsonObject json) {
+        List<JsonObject> modifiers = new ArrayList<>();
+        JsonElement functionsElement = json.get("functions"); // Old format
+        if (functionsElement != null && functionsElement.isJsonArray()) {
+            for (JsonElement element : functionsElement.getAsJsonArray())
+                if (element.isJsonObject())
+                    modifiers.add(element.getAsJsonObject());
+        }
+
+        JsonElement modifierElement = json.get("modifier"); // New format
+        if (modifierElement != null) {
+            if (modifierElement.isJsonArray()) {
+                for (JsonElement element : modifierElement.getAsJsonArray())
+                    if (element.isJsonObject())
+                        modifiers.add(element.getAsJsonObject());
+            } else if (modifierElement.isJsonObject()) {
+                modifiers.add(modifierElement.getAsJsonObject());
+            }
+        }
+        return modifiers;
+    }
+
+    private static String getModifierType(JsonObject modifier) {
+        JsonElement typeElement = modifier.get("type");
+        if (typeElement == null)
+            typeElement = modifier.get("function");
+        return typeElement.getAsString();
     }
 
     private record AmountModifierData(List<String> conditions, JsonObject parent, boolean add) {

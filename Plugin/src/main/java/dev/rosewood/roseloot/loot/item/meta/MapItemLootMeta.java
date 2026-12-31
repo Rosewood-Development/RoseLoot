@@ -45,7 +45,7 @@ public class MapItemLootMeta extends ItemLootMeta {
         }
 
         if (section.isInt("search-radius")) this.searchRadius = section.getInt("search-radius");
-        if (section.isBoolean("skip-known-strutures")) this.skipKnownStructures = section.getBoolean("skip-known-structures");
+        if (section.isBoolean("skip-known-structures")) this.skipKnownStructures = section.getBoolean("skip-known-structures");
     }
 
     @Override
@@ -68,7 +68,7 @@ public class MapItemLootMeta extends ItemLootMeta {
 
         MapView.Scale scale = this.scale != null ? this.scale : MapView.Scale.NORMAL;
         int searchRadius = this.searchRadius != null ? this.searchRadius : 50;
-        boolean skipKnownStructures = this.skipKnownStructures != null ? this.skipKnownStructures : true;
+        boolean skipKnownStructures = this.skipKnownStructures == null || this.skipKnownStructures;
 
         ItemStack explorerMap = null;
         try {
