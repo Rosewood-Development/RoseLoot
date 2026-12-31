@@ -37,8 +37,8 @@ public class RepairableComponent implements LootItemComponent {
         if (this.repairableTypes != null) {
             List<String> typeStrings = this.repairableTypes.getList(context);
             Registry<ItemType> registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.ITEM);
-            if (typeStrings.size() == 1 && typeStrings.getFirst().startsWith("#")) {
-                String tag = typeStrings.getFirst().toLowerCase();
+            if (typeStrings.size() == 1 && typeStrings.get(0).startsWith("#")) {
+                String tag = typeStrings.get(0).toLowerCase();
                 TagKey<ItemType> tagKey = TagKey.create(RegistryKey.ITEM, Key.key(tag.substring(1)));
                 itemStack.setData(DataComponentTypes.REPAIRABLE, Repairable.repairable(registry.getTag(tagKey)));
             } else {

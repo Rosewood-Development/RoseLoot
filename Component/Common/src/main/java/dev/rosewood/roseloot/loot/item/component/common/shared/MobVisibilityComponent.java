@@ -45,8 +45,8 @@ public class MobVisibilityComponent implements LootItemComponent {
         RegistryKeySet<EntityType> registryKeySet;
         List<String> entityStrings = this.targetingEntityTypes.getList(context);
         Registry<EntityType> registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.ENTITY_TYPE);
-        if (entityStrings.size() == 1 && entityStrings.getFirst().startsWith("#")) {
-            String tag = entityStrings.getFirst().toLowerCase();
+        if (entityStrings.size() == 1 && entityStrings.get(0).startsWith("#")) {
+            String tag = entityStrings.get(0).toLowerCase();
             TagKey<EntityType> tagKey = TagKey.create(RegistryKey.ENTITY_TYPE, Key.key(tag.substring(1)));
             registryKeySet = registry.getTag(tagKey);
         } else {
@@ -55,7 +55,7 @@ public class MobVisibilityComponent implements LootItemComponent {
                 if (value.startsWith("#")) {
                     TagKey<EntityType> tagKey = TagKey.create(RegistryKey.ENTITY_TYPE, Key.key(value.substring(1)));
                     Tag<EntityType> tag = registry.getTag(tagKey);
-                    entityTypes.addAll(tag.resolve(registry));
+                    entityTypes.addAll(tag.resolve());
                 } else {
                     Key key = Key.key(value.toLowerCase());
                     EntityType entityType = registry.get(key);

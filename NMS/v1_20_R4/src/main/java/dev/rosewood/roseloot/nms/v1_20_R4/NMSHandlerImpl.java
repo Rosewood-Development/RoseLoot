@@ -38,7 +38,7 @@ public class NMSHandlerImpl implements NMSHandler {
 
         net.minecraft.world.item.ItemStack nmsStack = CraftItemStack.asNMSCopy(itemStack);
         ServerLevel serverLevel = ((CraftWorld) world).getHandle();
-        FeatureFlagSet featureFlagSet = serverLevel != null ? serverLevel.enabledFeatures() : ((CraftWorld) Bukkit.getWorlds().getFirst()).getHandle().enabledFeatures();
+        FeatureFlagSet featureFlagSet = serverLevel != null ? serverLevel.enabledFeatures() : ((CraftWorld) Bukkit.getWorlds().get(0)).getHandle().enabledFeatures();
         RandomSource randomSource = serverLevel != null ? serverLevel.getRandom() : RandomSource.create();
         net.minecraft.world.item.ItemStack enchantedStack = EnchantmentHelper.enchantItem(featureFlagSet, randomSource, nmsStack, levels, treasure);
         return CraftItemStack.asCraftMirror(enchantedStack);

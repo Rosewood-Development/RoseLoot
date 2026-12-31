@@ -37,7 +37,7 @@ public class UseRemainderComponent implements LootItemComponent {
         if (this.transformInto != null) {
             List<ItemStack> transformedItems = this.transformInto.generate(context);
             if (!transformedItems.isEmpty())
-                itemStack.setData(DataComponentTypes.USE_REMAINDER, UseRemainder.useRemainder(transformedItems.getFirst()));
+                itemStack.setData(DataComponentTypes.USE_REMAINDER, UseRemainder.useRemainder(transformedItems.get(0)));
         }
     }
 

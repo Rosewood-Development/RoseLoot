@@ -145,8 +145,8 @@ public final class ParsingUtils {
     public static <T extends Keyed> RegistryKeySet<T> parseRegistryTags(StringProvider provider, RegistryKey<T> registryKey, LootContext context) {
         List<String> typeStrings = provider.getList(context);
         Registry<T> registry = RegistryAccess.registryAccess().getRegistry(registryKey);
-        if (typeStrings.size() == 1 && typeStrings.getFirst().startsWith("#")) {
-            String tag = typeStrings.getFirst().toLowerCase();
+        if (typeStrings.size() == 1 && typeStrings.get(0).startsWith("#")) {
+            String tag = typeStrings.get(0).toLowerCase();
             TagKey<T> tagKey = TagKey.create(registryKey, Key.key(tag.substring(1)));
             return registry.getTag(tagKey);
         } else {

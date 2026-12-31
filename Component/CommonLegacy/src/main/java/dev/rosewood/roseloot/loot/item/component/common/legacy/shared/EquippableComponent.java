@@ -79,8 +79,8 @@ public class EquippableComponent implements LootItemComponent {
         if (this.allowedEntities != null) {
             List<String> entityStrings = this.allowedEntities.getList(context);
             Registry<EntityType> registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.ENTITY_TYPE);
-            if (entityStrings.size() == 1 && entityStrings.getFirst().startsWith("#")) {
-                String tag = entityStrings.getFirst().toLowerCase();
+            if (entityStrings.size() == 1 && entityStrings.get(0).startsWith("#")) {
+                String tag = entityStrings.get(0).toLowerCase();
                 TagKey<EntityType> tagKey = TagKey.create(RegistryKey.ENTITY_TYPE, Key.key(tag.substring(1)));
                 builder.allowedEntities(registry.getTag(tagKey));
             } else {

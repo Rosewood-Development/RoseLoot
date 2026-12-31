@@ -119,7 +119,7 @@ public class LootConditionParserTest {
         LootCondition condition = PARSER.parse("condition:" + placeholder);
         assertInstanceOf(TestLootCondition.class, condition);
         TestLootCondition testCondition = (TestLootCondition) condition;
-        assertEquals(placeholder, testCondition.getArguments().getFirst());
+        assertEquals(placeholder, testCondition.getArguments().get(0));
     }
 
     @Test
@@ -128,7 +128,7 @@ public class LootConditionParserTest {
         LootCondition condition = PARSER.parse("condition:{" + rawText + "}");
         assertInstanceOf(TestLootCondition.class, condition);
         TestLootCondition testCondition = (TestLootCondition) condition;
-        assertEquals(rawText, testCondition.getArguments().getFirst());
+        assertEquals(rawText, testCondition.getArguments().get(0));
     }
 
     @Test
@@ -137,7 +137,7 @@ public class LootConditionParserTest {
         LootCondition condition = PARSER.parse("placeholder-chance:" + placeholder);
         assertInstanceOf(TestLootCondition.class, condition);
         TestLootCondition testCondition = (TestLootCondition) condition;
-        assertEquals(placeholder, testCondition.getArguments().getFirst());
+        assertEquals(placeholder, testCondition.getArguments().get(0));
     }
 
     @Test
