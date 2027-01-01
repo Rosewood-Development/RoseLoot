@@ -27,7 +27,12 @@ public class MusicInstrumentItemLootMeta extends ItemLootMeta {
             return itemStack;
 
         if (this.musicInstrument != null) {
-            MusicInstrument musicInstrument = NewerVersionUtils.getMusicInstrument(this.musicInstrument.get(context));
+            String instrumentString = this.musicInstrument.get(context);
+            MusicInstrument musicInstrument;
+            if (instrumentString.startsWith("#"))
+                musicInstrument = NewerVersionUtils.getRandomMusicInstrumentFromTag(instrumentString);
+            else
+                musicInstrument = NewerVersionUtils.getMusicInstrument(instrumentString);
             if (musicInstrument != null)
                 itemMeta.setInstrument(musicInstrument);
         }

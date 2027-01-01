@@ -28,6 +28,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.CookingRecipe;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
+import org.bukkit.inventory.meta.MapMeta;
 
 public class ItemLootItem implements ItemGenerativeLootItem {
 
@@ -37,18 +38,20 @@ public class ItemLootItem implements ItemGenerativeLootItem {
     protected final List<AmountModifier> amountModifiers;
     protected final EnchantmentBonus enchantmentBonus;
     protected final boolean smeltIfBurning;
+    protected final boolean discardIfNoMapId;
     protected final StringProvider nbt;
     private final Function<Material, ItemLootMeta> lootMetaFactoryFunction;
     private final Map<Material, ItemLootMeta> itemLootMetaMap;
     private boolean firstPlaceholderParseFailure;
 
-    private ItemLootItem(StringProvider item, NumberProvider amount, NumberProvider maxAmount, List<AmountModifier> amountModifiers, EnchantmentBonus enchantmentBonus, boolean smeltIfBurning, StringProvider nbt, Function<Material, ItemLootMeta> lootMetaFactoryFunction, boolean tryResolve) {
+    private ItemLootItem(StringProvider item, NumberProvider amount, NumberProvider maxAmount, List<AmountModifier> amountModifiers, EnchantmentBonus enchantmentBonus, boolean smeltIfBurning, boolean discardIfNoMapId, StringProvider nbt, Function<Material, ItemLootMeta> lootMetaFactoryFunction, boolean tryResolve) {
         this.item = item;
         this.amount = amount;
         this.maxAmount = maxAmount;
         this.amountModifiers = amountModifiers;
         this.enchantmentBonus = enchantmentBonus;
         this.smeltIfBurning = smeltIfBurning;
+        this.discardIfNoMapId = discardIfNoMapId;
         this.nbt = nbt;
         this.lootMetaFactoryFunction = lootMetaFactoryFunction;
         this.itemLootMetaMap = new ConcurrentHashMap<>();
@@ -58,7 +61,7 @@ public class ItemLootItem implements ItemGenerativeLootItem {
     }
 
     protected ItemLootItem(ItemLootItem base) {
-        this(base.item, base.amount, base.maxAmount, base.amountModifiers, base.enchantmentBonus, base.smeltIfBurning, base.nbt, base.lootMetaFactoryFunction, false);
+        this(base.item, base.amount, base.maxAmount, base.amountModifiers, base.enchantmentBonus, base.smeltIfBurning, base.discardIfNoMapId, base.nbt, base.lootMetaFactoryFunction, false);
     }
 
     protected Optional<ItemStack> resolveItem(LootContext context) {
@@ -81,7 +84,7 @@ public class ItemLootItem implements ItemGenerativeLootItem {
     }
 
     private Optional<ItemStack> getCreationItem(LootContext context) {
-        return this.resolveItem(context).map(item -> {
+        Optional<ItemStack> result = this.resolveItem(context).map(item -> {
             Optional<LivingEntity> lootedEntity = context.get(LootContextParams.LOOTED_ENTITY);
             if (this.smeltIfBurning && lootedEntity.isPresent() && (lootedEntity.get().getFireTicks() > 0 || context.getEnchantmentLevel(Enchantment.FIRE_ASPECT) > 0)) {
                 Iterator<Recipe> recipesIterator = Bukkit.recipeIterator();
@@ -112,6 +115,10 @@ public class ItemLootItem implements ItemGenerativeLootItem {
 
             return item;
         });
+
+        if (this.discardIfNoMapId)
+            result = result.filter(item -> item.getItemMeta() instanceof MapMeta mapMeta && mapMeta.hasMapView());
+        return result;
     }
 
     @Override
@@ -129,7 +136,7 @@ public class ItemLootItem implements ItemGenerativeLootItem {
             }
         }
 
-        if (this.enchantmentBonus != null)
+        if (this.enchantmentBonus != null && this.enchantmentBonus.check(context))
             amount += this.enchantmentBonus.getBonusAmount(context, amount);
         amount = Math.min(amount, this.maxAmount.getInteger(context));
 
@@ -190,15 +197,22 @@ public class ItemLootItem implements ItemGenerativeLootItem {
                 Enchantment enchantment = VersionUtils.getEnchantment(enchantmentString);
                 NumberProvider bonusPerLevel = NumberProvider.fromSection(enchantmentBonusSection, "bonus-per-level", 0);
                 NumberProvider probability = NumberProvider.fromSection(enchantmentBonusSection, "probability", 0);
+                List<LootCondition> conditions = new ArrayList<>();
+                for (String conditionString : enchantmentBonusSection.getStringList("conditions")) {
+                    LootCondition condition = RoseLoot.getInstance().getManager(LootTableManager.class).parseConditionExpression(conditionString);
+                    if (condition != null)
+                        conditions.add(condition);
+                }
                 if (enchantment != null)
-                    enchantmentBonus = new EnchantmentBonus(formula, enchantment, bonusPerLevel, probability);
+                    enchantmentBonus = new EnchantmentBonus(formula, enchantment, bonusPerLevel, probability, conditions);
             }
         }
 
         boolean smeltIfBurning = section.getBoolean("smelt-if-burning", false);
+        boolean discardIfNoMapId = section.getBoolean("discard-if-no-map-id", false);
         StringProvider nbt = StringProvider.fromSection(section, "nbt", null);
         Function<Material, ItemLootMeta> lootMetaFactory = material -> ItemLootMeta.fromSection(material, section);
-        return new ItemLootItem(item, amount, maxAmount, amountModifiers, enchantmentBonus, smeltIfBurning, nbt, lootMetaFactory, resolveItem);
+        return new ItemLootItem(item, amount, maxAmount, amountModifiers, enchantmentBonus, smeltIfBurning, discardIfNoMapId, nbt, lootMetaFactory, resolveItem);
     }
 
     public static String toSection(ItemStack itemStack, boolean keepVanillaNBT) {
@@ -249,7 +263,11 @@ public class ItemLootItem implements ItemGenerativeLootItem {
 
     }
 
-    public record EnchantmentBonus(BonusFormula formula, Enchantment enchantment, NumberProvider bonus, NumberProvider probability) {
+    public record EnchantmentBonus(BonusFormula formula, Enchantment enchantment, NumberProvider bonus, NumberProvider probability, List<LootCondition> conditions) {
+
+        public boolean check(LootContext context) {
+            return this.conditions.stream().allMatch(x -> x.check(context));
+        }
 
         public int getBonusAmount(LootContext context, int originalAmount) {
             int level = context.getEnchantmentLevel(this.enchantment);

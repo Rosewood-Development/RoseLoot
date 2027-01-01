@@ -6,8 +6,8 @@ import dev.rosewood.roseloot.provider.NumberProvider;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.MapDecorations;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
-import net.kyori.adventure.key.Key;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.configuration.ConfigurationSection;
@@ -25,7 +25,10 @@ public class MapDecorationsComponent implements LootItemComponent {
             for (String key : mapDecorationsSection.getKeys(false)) {
                 ConfigurationSection decorationSection = mapDecorationsSection.getConfigurationSection(key);
                 if (decorationSection != null) {
-                    MapCursor.Type type = Registry.MAP_DECORATION_TYPE.get(Key.key(decorationSection.getString("type", "red_marker").toLowerCase()));
+                    MapCursor.Type type = parseMapCursorType(decorationSection.getString("type", "red_marker"));
+                    if (type == null)
+                        continue;
+
                     NumberProvider x = NumberProvider.fromSection(decorationSection, "x", 0);
                     NumberProvider z = NumberProvider.fromSection(decorationSection, "z", 0);
                     NumberProvider rotation = NumberProvider.fromSection(decorationSection, "rotation", 0);
@@ -71,6 +74,25 @@ public class MapDecorationsComponent implements LootItemComponent {
                 stringBuilder.append("    z: ").append(decoration.z()).append("\n");
                 stringBuilder.append("    rotation: ").append(decoration.rotation()).append("\n");
             }
+        }
+    }
+
+    private static MapCursor.Type parseMapCursorType(String typeString) {
+        String normalized = typeString.trim().toLowerCase(Locale.ROOT);
+        if (normalized.startsWith("minecraft:"))
+            normalized = normalized.substring("minecraft:".length());
+
+        NamespacedKey key = NamespacedKey.fromString(normalized);
+        if (key != null) {
+            MapCursor.Type type = Registry.MAP_DECORATION_TYPE.get(key);
+            if (type != null)
+                return type;
+        }
+
+        try {
+            return MapCursor.Type.valueOf(normalized.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 

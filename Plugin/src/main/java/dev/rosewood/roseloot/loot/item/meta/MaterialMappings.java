@@ -2,6 +2,7 @@ package dev.rosewood.roseloot.loot.item.meta;
 
 import com.google.common.collect.ObjectArrays;
 import dev.rosewood.rosegarden.utils.NMSUtil;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -32,7 +33,15 @@ public class MaterialMappings {
         mapMaterials(SkullItemLootMeta::new, SkullItemLootMeta::applyProperties, Material.PLAYER_HEAD);
         mapMaterials(SuspiciousStewItemLootMeta::new, SuspiciousStewItemLootMeta::applyProperties, Material.SUSPICIOUS_STEW);
         mapMaterials(TropicalFishBucketItemLootMeta::new, TropicalFishBucketItemLootMeta::applyProperties, Material.TROPICAL_FISH_BUCKET);
-        mapMaterials(MapItemLootMeta::new, MapItemLootMeta::applyProperties, Material.MAP);
+        Material[] mapMaterials = Arrays.stream(Material.values())
+                .filter(material -> material.name().equals("MAP") || material.name().equals("FILLED_MAP")
+                        || (material.name().endsWith("_MAP") && !material.name().startsWith("LEGACY_")))
+                .toArray(Material[]::new);
+        if (NMSUtil.getVersionNumber() >= 19) {
+            mapMaterials(MapItemLootMeta::new, MapItemLootMeta::applyProperties, mapMaterials);
+        } else {
+            mapMaterials(LegacyMapItemLootMeta::new, LegacyMapItemLootMeta::applyProperties, mapMaterials);
+        }
 
         mapMaterials(BannerItemLootMeta::new, BannerItemLootMeta::applyProperties, Tag.ITEMS_BANNERS.getValues().toArray(Material[]::new));
 

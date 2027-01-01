@@ -378,7 +378,8 @@ public final class VanillaLootTableConverter {
                     continue;
                 }
 
-                writeEntries(path, "entries", writer, entriesElement.getAsJsonArray());
+                List<JsonObject> poolModifiers = getModifierElements(pool);
+                writeEntries(path, "entries", writer, entriesElement.getAsJsonArray(), poolModifiers);
 
                 writer.decreaseIndentation();
             }
@@ -479,7 +480,7 @@ public final class VanillaLootTableConverter {
         writer.decreaseIndentation();
     }
 
-    private static void writeEntries(String path, String yamlName, IndentedFileWriter writer, JsonArray entries) throws IOException {
+    private static void writeEntries(String path, String yamlName, IndentedFileWriter writer, JsonArray entries, List<JsonObject> inheritedModifiers) throws IOException {
         writer.write(yamlName + ":");
         writer.increaseIndentation();
 
@@ -504,8 +505,9 @@ public final class VanillaLootTableConverter {
                     writer.increaseIndentation();
                     writer.write("type: item");
                     writer.write("item: " + trimNamespace(entry.get("name").getAsString()));
-                    writeAmountModifiers(path, writer, entry);
-                    writeItemFunctions(path, writer, entry);
+                    List<JsonObject> modifiers = getCombinedModifiers(entry, inheritedModifiers);
+                    writeAmountModifiers(path, writer, modifiers);
+                    writeItemFunctions(path, writer, entry, modifiers);
                     writer.decreaseIndentation();
                     writer.decreaseIndentation();
                 }
@@ -522,8 +524,9 @@ public final class VanillaLootTableConverter {
                     } else {
                         RoseLoot.getInstance().getLogger().warning("Unhandled tag entry type: " + path);
                     }
-                    writeAmountModifiers(path, writer, entry);
-                    writeItemFunctions(path, writer, entry);
+                    List<JsonObject> modifiers = getCombinedModifiers(entry, inheritedModifiers);
+                    writeAmountModifiers(path, writer, modifiers);
+                    writeItemFunctions(path, writer, entry, modifiers);
                     writer.decreaseIndentation();
                     writer.decreaseIndentation();
                 }
@@ -566,17 +569,17 @@ public final class VanillaLootTableConverter {
                 case "minecraft:alternatives" -> {
                     writer.write("children-strategy: first_passing");
                     JsonArray children = entry.get("children").getAsJsonArray();
-                    writeEntries(path, "children", writer, children);
+                    writeEntries(path, "children", writer, children, inheritedModifiers);
                 }
                 case "minecraft:group" -> {
                     writer.write("children-strategy: normal");
                     JsonArray children = entry.get("children").getAsJsonArray();
-                    writeEntries(path, "children", writer, children);
+                    writeEntries(path, "children", writer, children, inheritedModifiers);
                 }
                 case "minecraft:sequence" -> {
                     writer.write("children-strategy: sequential");
                     JsonArray children = entry.get("children").getAsJsonArray();
-                    writeEntries(path, "children", writer, children);
+                    writeEntries(path, "children", writer, children, inheritedModifiers);
                 }
                 case "minecraft:empty" -> writer.write("items: {}");
                 default -> RoseLoot.getInstance().getLogger().warning("Unhandled item type: " + type + " | " + path);
@@ -1069,8 +1072,8 @@ public final class VanillaLootTableConverter {
                     }
                 } else if (locationPredicate.has("block")) {
                     JsonObject blockObject = locationPredicate.get("block").getAsJsonObject();
-                    if (blockObject.has("state"))
-                        RoseLoot.getInstance().getLogger().warning("minecraft:location_check block state is not supported | " + path);
+//                    if (blockObject.has("state"))
+//                        RoseLoot.getInstance().getLogger().warning("minecraft:location_check block state is not supported | " + path);
                     if (blockObject.has("blocks")) {
                         JsonElement blocksObject = blockObject.get("blocks");
                         List<String> blocks = new ArrayList<>();
@@ -1112,8 +1115,7 @@ public final class VanillaLootTableConverter {
         }
     }
 
-    private static void writeAmountModifiers(String path, IndentedFileWriter writer, JsonObject json) throws IOException {
-        List<JsonObject> modifiers = getModifierElements(json);
+    private static void writeAmountModifiers(String path, IndentedFileWriter writer, List<JsonObject> modifiers) throws IOException {
         if (modifiers.isEmpty())
             return;
 
@@ -1156,8 +1158,7 @@ public final class VanillaLootTableConverter {
         }
     }
 
-    private static void writeItemFunctions(String path, IndentedFileWriter writer, JsonObject json) throws IOException {
-        List<JsonObject> modifiers = getModifierElements(json);
+    private static void writeItemFunctions(String path, IndentedFileWriter writer, JsonObject json, List<JsonObject> modifiers) throws IOException {
         if (modifiers.isEmpty())
             return;
 
@@ -1254,12 +1255,14 @@ public final class VanillaLootTableConverter {
                     JsonElement destinationElement = function.get("destination");
                     if (destinationElement != null) {
                         String destination = trimNamespace(destinationElement.getAsString());
-                        if (destination.startsWith("#")) {
-                            RoseLoot.getInstance().getLogger().warning("minecraft:exploration_map destination tags are not supported | " + destination + " | " + path);
-                        } else {
+                        if (destination.startsWith("#"))
+                            writer.write("destination: '" + destination.replace("'", "''") + "'");
+                        else
                             writer.write("destination: " + destination);
-                        }
                     }
+                    JsonElement decorationElement = function.get("decoration");
+                    String decoration = decorationElement != null ? trimNamespace(decorationElement.getAsString()) : "mansion";
+                    writer.write("decoration: " + decoration);
                     writer.write("scale: " + scale.name().toLowerCase());
                     writer.write("search-radius: " + searchRadius);
                     writer.write("skip-known-structures: " + skipExistingChunks);
@@ -1267,6 +1270,22 @@ public final class VanillaLootTableConverter {
                 case "minecraft:set_potion" -> {
                     String potionType = trimNamespace(function.get("id").getAsString());
                     writer.write("potion-type: " + potionType);
+                }
+                case "minecraft:set_instrument" -> {
+                    JsonElement optionsElement = function.get("options");
+                    if (optionsElement != null) {
+                        if (optionsElement.isJsonArray()) {
+                            writer.write("music-instrument:");
+                            writer.increaseIndentation();
+                            for (JsonElement optionElement : optionsElement.getAsJsonArray())
+                                writer.write("- '" + trimNamespace(optionElement.getAsString()).replace("'", "''") + "'");
+                            writer.decreaseIndentation();
+                        } else {
+                            writer.write("music-instrument: '" + trimNamespace(optionsElement.getAsString()).replace("'", "''") + "'");
+                        }
+                    } else {
+                        RoseLoot.getInstance().getLogger().warning("Unhandled minecraft:set_instrument options | " + path);
+                    }
                 }
                 case "minecraft:set_nbt", "minecraft:set_custom_data" -> {
                     if (name.contains("potion") || name.contains("tipped_arrow")) {
@@ -1350,6 +1369,24 @@ public final class VanillaLootTableConverter {
                     writer.write("enchantment-bonus:");
                     writer.increaseIndentation();
 
+                    List<JsonElement> conditionElements = getConditionElements(function);
+                    if (!conditionElements.isEmpty()) {
+                        List<String> conditionList = new ArrayList<>();
+                        for (JsonElement conditionElement : conditionElements) {
+                            StringBuilder conditionBuilder = new StringBuilder();
+                            buildConditionRecursively(path, conditionBuilder, conditionElement);
+                            if (conditionBuilder.length() > 0)
+                                conditionList.add(conditionBuilder.toString());
+                        }
+                        if (!conditionList.isEmpty()) {
+                            writer.write("conditions:");
+                            writer.increaseIndentation();
+                            for (String condition : conditionList)
+                                writer.write("- '" + condition + "'");
+                            writer.decreaseIndentation();
+                        }
+                    }
+
                     String formula = trimNamespace(function.get("formula").getAsString());
                     writer.write("formula: " + switch (formula) {
                         case "uniform_bonus_count" -> "uniform";
@@ -1404,8 +1441,47 @@ public final class VanillaLootTableConverter {
                                 writer.write("pattern: " + pattern);
                                 writer.decreaseIndentation();
                             }
+                            case "minecraft:map_decorations" -> {
+                                JsonObject decorations = jsonObject.get("minecraft:map_decorations").getAsJsonObject();
+                                writer.write("components:");
+                                writer.increaseIndentation();
+                                writer.write("map-decorations:");
+                                writer.increaseIndentation();
+                                for (Map.Entry<String, JsonElement> entry : decorations.entrySet()) {
+                                    JsonObject decoration = entry.getValue().getAsJsonObject();
+                                    writer.write("'" + entry.getKey().replace("'", "''") + "':");
+                                    writer.increaseIndentation();
+                                    writer.write("type: " + trimNamespace(decoration.get("type").getAsString()));
+                                    writer.write("x: " + decoration.get("x").getAsDouble());
+                                    writer.write("z: " + decoration.get("z").getAsDouble());
+                                    writer.write("rotation: " + decoration.get("rotation").getAsFloat());
+                                    writer.decreaseIndentation();
+                                }
+                                writer.decreaseIndentation();
+                                writer.decreaseIndentation();
+                            }
                             default -> RoseLoot.getInstance().getLogger().warning("minecraft:set_components unhandled key: " + key + " | " + path);
                         }
+                    }
+                }
+                case "minecraft:filtered" -> {
+                    JsonElement filterElement = function.get("item_filter");
+                    JsonElement onFailElement = function.get("on_fail");
+                    boolean mapIdFilter = false;
+                    if (filterElement != null && filterElement.isJsonObject()) {
+                        JsonElement predicatesElement = filterElement.getAsJsonObject().get("predicates");
+                        if (predicatesElement != null && predicatesElement.isJsonObject()) {
+                            JsonObject predicates = predicatesElement.getAsJsonObject();
+                            mapIdFilter = predicates.size() == 1 && (predicates.has("minecraft:map_id") || predicates.has("map_id"));
+                        }
+                    }
+                    String onFailType = null;
+                    if (onFailElement != null && onFailElement.isJsonObject() && onFailElement.getAsJsonObject().has("type"))
+                        onFailType = onFailElement.getAsJsonObject().get("type").getAsString();
+                    if (mapIdFilter && "minecraft:discard".equals(onFailType)) {
+                        writer.write("discard-if-no-map-id: true");
+                    } else {
+                        RoseLoot.getInstance().getLogger().warning("Unsupported minecraft:filtered modifier | " + path);
                     }
                 }
                 case "minecraft:copy_components" -> {
@@ -1558,6 +1634,13 @@ public final class VanillaLootTableConverter {
             }
         }
         return conditions;
+    }
+
+    private static List<JsonObject> getCombinedModifiers(JsonObject entry, List<JsonObject> inheritedModifiers) {
+        List<JsonObject> modifiers = new ArrayList<>(getModifierElements(entry));
+        if (inheritedModifiers != null)
+            modifiers.addAll(inheritedModifiers);
+        return modifiers;
     }
 
     private static List<JsonObject> getModifierElements(JsonObject json) {
