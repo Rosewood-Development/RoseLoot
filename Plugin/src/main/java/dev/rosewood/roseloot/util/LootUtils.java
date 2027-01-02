@@ -299,9 +299,11 @@ public final class LootUtils {
             return 0;
 
         double luck = 0;
-        AttributeInstance attribute = livingEntity.getAttribute(VersionUtils.LUCK);
-        if (attribute != null)
-            luck += attribute.getValue();
+        if (Bukkit.isPrimaryThread()) { // Paper started throwing when getting attributes async in 26.4, this pretty much only affects the RoseStacker hook
+            AttributeInstance attribute = livingEntity.getAttribute(VersionUtils.LUCK);
+            if (attribute != null)
+                luck += attribute.getValue();
+        }
 
         if (includeFishingLuck) {
             EntityEquipment equipment = livingEntity.getEquipment();
